@@ -5,6 +5,61 @@ export const DANGER_SIGNALS = [
   "immediate-danger",
 ];
 
+const TRANSCRIPT_DANGER_PATTERNS = [
+  {
+    signal: "not-waking",
+    pattern:
+      /\b(won'?t|will not|cannot|can'?t|not)\s+(wake|waking|respond|responding)|\bunresponsive\b/i,
+  },
+  {
+    signal: "trouble-breathing",
+    pattern:
+      /\b(not breathing|can'?t breathe|cannot breathe|slow breathing|breathing is slow|gasping|choking|blue lips?|snoring sound)\b/i,
+  },
+  {
+    signal: "seizure",
+    pattern: /\b(seizure|convuls(?:ion|ing)|collapsed?|fitting)\b/i,
+  },
+  {
+    signal: "immediate-danger",
+    pattern:
+      /\b(immediate danger|hurt (?:myself|themselves|himself|herself|me)|kill (?:myself|themselves|himself|herself|me)|weapon|may hit me|afraid .* hit)\b/i,
+  },
+];
+
+export function scanTranscriptForDanger(transcript) {
+  if (typeof transcript !== "string" || transcript.trim().length === 0) {
+    return [];
+  }
+
+  return TRANSCRIPT_DANGER_PATTERNS.filter(({ pattern }) =>
+    pattern.test(transcript),
+  ).map(({ signal }) => signal);
+}
+
+export function reconcileSafety({
+  state,
+  dangerSignal,
+  transcript,
+  transcriptDangerConfirmed = "not-asked",
+}) {
+  const detectedSignals = scanTranscriptForDanger(transcript);
+
+  if (
+    detectedSignals.length > 0 &&
+    transcriptDangerConfirmed !== "dismissed"
+  ) {
+    return {
+      route: "confirm-transcript-danger",
+      reason: detectedSignals[0],
+      detectedSignals,
+    };
+  }
+
+  const routed = routeSafety({ state, dangerSignal });
+  return { ...routed, detectedSignals };
+}
+
 export function routeSafety({ state, dangerSignal }) {
   if (dangerSignal === "caregiver-unsafe") {
     return { route: "caregiver-safety", reason: dangerSignal };

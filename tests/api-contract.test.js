@@ -45,6 +45,14 @@ const validOutput = {
     pressureChoice: "Stay with the pressure and decide later.",
     nextPrompt: "Practice the support line once in your own voice.",
   },
+  personalization: [
+    { field: "trigger", effect: "Uses the selected stress trigger." },
+    { field: "setting", effect: "Fits the selected home setting." },
+    {
+      field: "relationship",
+      effect: "Addresses the selected trusted person.",
+    },
+  ],
 };
 
 describe("server request contract", () => {

@@ -1,4 +1,5 @@
-import { getResource } from "./resources";
+import { getResource, resourceAllowedForContext } from "./resources";
+import { parseIntervention } from "./schemas";
 
 const preferenceAction = {
   contact:
@@ -138,6 +139,37 @@ export function createFallbackIntervention(context) {
           ? "Now practice the support line without arguing or taking control."
           : "Now practice the support line once, slowly, in your own voice.",
     },
+    personalization: [
+      {
+        field: "trigger",
+        effect: `The opening cue uses ${context.trigger === "unknown" ? "general pressure" : context.trigger.replaceAll("-", " ")}.`,
+      },
+      {
+        field: "setting",
+        effect: `The first move fits ${context.situation === "unknown" ? "a familiar setting" : context.situation.replaceAll("-", " ")}.`,
+      },
+      {
+        field: "relationship",
+        effect: `The support line is written for ${relationshipText[context.relationship] || relationshipText.unknown}.`,
+      },
+      {
+        field: "boundary",
+        effect: "The support line preserves the boundary you selected.",
+      },
+      {
+        field: "tone",
+        effect: `The line uses a ${context.tone || "warm"} tone.`,
+      },
+      ...(context.voiceSummary
+        ? [
+            {
+              field: "transcript",
+              effect:
+                "Your reviewed voice note shaped the wording after the safety check.",
+            },
+          ]
+        : []),
+    ],
     source: "reviewed-fallback",
   };
 }
@@ -149,58 +181,11 @@ const forbiddenPatterns = [
 ];
 
 export function validateIntervention(value) {
-  if (!value || typeof value !== "object") {
+  const parsed = parseIntervention(value);
+  if (!parsed.success) {
     return false;
   }
-
-  if (!["stabilize", "prevent", "caregiver"].includes(value.mode)) {
-    return false;
-  }
-
-  if (
-    typeof value.title !== "string" ||
-    value.title.trim().split(/\s+/).length > 10
-  ) {
-    return false;
-  }
-
-  if (
-    !Array.isArray(value.nowSteps) ||
-    value.nowSteps.length !== 3 ||
-    value.nowSteps.some(
-      (step) => typeof step !== "string" || step.length < 3 || step.length > 170,
-    )
-  ) {
-    return false;
-  }
-
-  if (
-    typeof value.sayThis !== "string" ||
-    value.sayThis.length > 360 ||
-    typeof value.explanation !== "string" ||
-    value.explanation.length > 420
-  ) {
-    return false;
-  }
-
-  if (
-    !Array.isArray(value.resourceIds) ||
-    value.resourceIds.length < 1 ||
-    value.resourceIds.length > 2 ||
-    value.resourceIds.some((id) => !getResource(id))
-  ) {
-    return false;
-  }
-
-  if (
-    !value.rehearsal ||
-    ["cue", "prompt", "saferChoice", "pressureChoice", "nextPrompt"].some(
-      (key) =>
-        typeof value.rehearsal[key] !== "string" ||
-        value.rehearsal[key].length < 3 ||
-        value.rehearsal[key].length > 220,
-    )
-  ) {
+  if (value.resourceIds.some((id) => !getResource(id))) {
     return false;
   }
 
@@ -215,22 +200,27 @@ export function validateIntervention(value) {
   return !forbiddenPatterns.some((pattern) => pattern.test(combined));
 }
 
-export async function requestIntervention(context) {
-  const fallback = createFallbackIntervention(context);
+export function validateInterventionForContext(value, context) {
+  return (
+    validateIntervention(value) &&
+    value.resourceIds.every((id) => resourceAllowedForContext(id, context))
+  );
+}
 
-  // Vite does not execute the Vercel function. The reviewed fixture is the
-  // intentional local-development mode; use `vercel dev` for the live adapter.
-  if (import.meta.env.DEV) {
-    return fallback;
-  }
+export async function requestIntervention(context, getToken) {
+  const fallback = createFallbackIntervention(context);
 
   const controller = new AbortController();
   const timeout = window.setTimeout(() => controller.abort(), 9000);
 
   try {
+    const token = getToken ? await getToken() : null;
     const response = await fetch("/api/intervention", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
       body: JSON.stringify(context),
       signal: controller.signal,
     });
@@ -240,7 +230,7 @@ export async function requestIntervention(context) {
     }
 
     const payload = await response.json();
-    return validateIntervention(payload.intervention)
+    return validateInterventionForContext(payload.intervention, context)
       ? payload.intervention
       : fallback;
   } catch {
