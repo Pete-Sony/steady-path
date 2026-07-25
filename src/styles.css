@@ -643,6 +643,45 @@ main {
   font-size: 12px;
 }
 
+.transcript-review {
+  width: min(560px, 100%);
+  margin-top: 8px;
+  padding: 18px;
+  color: var(--ink);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--paper);
+  box-shadow: var(--shadow-small);
+}
+
+.transcript-review small {
+  color: var(--forest);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+}
+
+.transcript-review p {
+  margin: 8px 0 14px;
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.transcript-review > div {
+  display: flex;
+  gap: 10px;
+}
+
+.transcript-review > div > button {
+  min-height: 44px;
+}
+
+.transcript-review .text-button {
+  border-color: transparent;
+  background: transparent;
+}
+
 .mic {
   width: 18px;
   height: 23px;
@@ -746,6 +785,53 @@ main {
   border-radius: 24px;
   background: rgba(255, 253, 248, 0.78);
   box-shadow: var(--shadow-small);
+}
+
+.preference-card.selected {
+  border-color: var(--forest);
+  background: var(--mint-light);
+  box-shadow: 0 0 0 2px rgba(29, 92, 76, 0.14);
+}
+
+.consent-review {
+  width: min(760px, 100%);
+  margin: 28px auto 0;
+  padding: 20px;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  border: 1px solid rgba(29, 92, 76, 0.22);
+  border-radius: 18px;
+  background: var(--mint-light);
+}
+
+.consent-review > div {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.consent-review .icon {
+  flex: none;
+  color: var(--forest);
+}
+
+.consent-review p {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.consent-review strong {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--ink);
+}
+
+.consent-review .primary-button {
+  flex: none;
+  margin: 0;
 }
 
 .field-block {
@@ -1359,6 +1445,44 @@ main {
   text-decoration: none;
 }
 
+.caregiver-safety-card {
+  width: min(720px, calc(100% - 48px));
+  margin: 48px auto 80px;
+  padding: clamp(28px, 5vw, 54px);
+  color: var(--ink);
+  border: 1px solid rgba(165, 55, 47, 0.22);
+  border-radius: 28px;
+  background: var(--paper);
+  box-shadow: var(--shadow);
+}
+
+.caregiver-safety-card h1 {
+  margin: 16px 0 12px;
+  font-size: clamp(40px, 6vw, 66px);
+  line-height: 1;
+  letter-spacing: -0.05em;
+}
+
+.caregiver-safety-card > p,
+.caregiver-safety-card li {
+  color: var(--ink-soft);
+  font-size: 17px;
+  line-height: 1.55;
+}
+
+.caregiver-safety-card ol {
+  margin: 24px 0 30px;
+  padding-left: 24px;
+}
+
+.caregiver-safety-card li + li {
+  margin-top: 10px;
+}
+
+.caregiver-safety-card .call-button {
+  width: min(360px, 100%);
+}
+
 .result-footer {
   margin-top: 28px;
   display: flex;
@@ -1823,6 +1947,20 @@ main {
 }
 
 @media (max-width: 700px) {
+  .consent-review {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .consent-review .primary-button {
+    width: 100%;
+  }
+
+  .transcript-review > div {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
   .topbar,
   .start-screen,
   .flow-screen,

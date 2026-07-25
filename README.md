@@ -27,22 +27,27 @@ Steady Path's distinctive answer is to prepare before pressure:
    fixed 112 route.
 
 Urgent self-support and caregiver journeys remain available, but the flagship
-experience is prevention and rehearsal rather than a renamed crisis app.
+experience is an individual’s prevention and rehearsal path rather than a
+renamed crisis app. Caregiver support is deliberately secondary.
 
 ## Implemented
 
 - prevention and rehearsal as the primary entry paths;
 - interactive two-choice rehearsal with a practiced support line;
 - tap-only self and caregiver flows;
-- optional browser speech recognition with an honest unsupported state;
+- optional browser speech recognition with transcript review, clear, and an
+  honest unsupported state;
 - deterministic danger routing before generation;
+- distinct fixed caregiver personal-safety route;
 - full-screen India 112 emergency route with a user-initiated call;
 - optional geolocation used only inside the visible call script;
 - browser read-aloud with an immediate stop control;
-- server-only Gemini 3.5 Flash integration through a bounded JSON contract;
+- server-only Gemini 3.5 Flash integration through Vercel’s short-lived OIDC
+  authentication and a bounded JSON contract;
 - server and client semantic validation;
 - allowlisted, reviewed resources;
 - deterministic reviewed fallback when Gemini is unavailable;
+- explicit relationship, boundary, and pre-generation data review;
 - device-only prevention-plan save and one-action erase;
 - saved-plan activation that repeats the current danger check before opening;
 - keyboard focus, semantic controls, reflow, and reduced-motion handling;
@@ -65,15 +70,18 @@ npm run dev
 
 Vite serves the web interface at `http://localhost:4173`. The plain Vite
 development server does not execute the Vercel API function. Without that
-function or without a key, the client intentionally displays the reviewed
-fallback. Use `vercel dev` when testing the local serverless endpoint.
+function or local provider authentication, the client intentionally displays
+the reviewed fallback. Use `vercel dev` when testing the local serverless
+endpoint.
 
 ## Environment
 
 | Variable | Required | Purpose |
 | --- | --- | --- |
-| `GEMINI_API_KEY` | No | Enables live server-side personalization |
-| `GEMINI_MODEL` | No | Defaults to the pinned stable `gemini-3.5-flash` |
+| `AI_GATEWAY_API_KEY` | Local only | Optional local access to Vercel AI Gateway; production uses short-lived Vercel OIDC |
+| `AI_GATEWAY_MODEL` | No | Defaults to `google/gemini-3.5-flash` |
+| `GEMINI_API_KEY` | No | Optional direct-Google override for portable hosting |
+| `GEMINI_MODEL` | No | Direct-Google model; defaults to `gemini-3.5-flash` |
 
 No provider key is exposed through a `VITE_` variable or browser bundle.
 

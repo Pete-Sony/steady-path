@@ -14,6 +14,9 @@ const planContext = {
   supportPreference: "contact",
   trigger: "social-pressure",
   situation: "social-event",
+  relationship: "trusted-person",
+  boundary: "stay-with-me",
+  voiceSummary: "",
 };
 
 describe("reviewed fallback", () => {
@@ -33,9 +36,12 @@ describe("reviewed fallback", () => {
       role: "caregiver",
       intent: "caregiver",
       state: "start-conversation",
+      relationship: "family",
+      boundary: "listen",
     });
     expect(intervention.mode).toBe("caregiver");
     expect(intervention.sayThis).toContain("not going to argue or judge");
+    expect(intervention.sayThis).toContain("listen without arguing");
   });
 });
 

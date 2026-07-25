@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   isValidContext,
   requiresEmergencyRoute,
+  resolveProviderCredentials,
   validateGeneratedIntervention,
 } from "../api/intervention.js";
 
@@ -15,6 +16,9 @@ const context = {
   supportPreference: "contact",
   trigger: "stress",
   situation: "home",
+  relationship: "trusted-person",
+  boundary: "stay-with-me",
+  voiceSummary: "",
 };
 
 const validOutput = {
@@ -66,6 +70,40 @@ describe("server request contract", () => {
         dangerSignal: "not-sure",
       }),
     ).toBe(true);
+    expect(
+      requiresEmergencyRoute({
+        ...context,
+        role: "caregiver",
+        dangerSignal: "caregiver-unsafe",
+      }),
+    ).toBe(true);
+  });
+
+  it("accepts a bounded reviewed transcript and rejects oversized voice data", () => {
+    expect(
+      isValidContext({
+        ...context,
+        voiceSummary: "I am worried about a party after work.",
+      }),
+    ).toBe(true);
+    expect(
+      isValidContext({
+        ...context,
+        voiceSummary: "x".repeat(241),
+      }),
+    ).toBe(false);
+  });
+
+  it("uses short-lived Vercel OIDC without requiring a stored Gemini key", () => {
+    expect(
+      resolveProviderCredentials(
+        { headers: { "x-vercel-oidc-token": "short-lived-token" } },
+        {},
+      ),
+    ).toEqual({
+      directKey: undefined,
+      gatewayToken: "short-lived-token",
+    });
   });
 });
 

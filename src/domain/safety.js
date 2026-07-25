@@ -6,6 +6,10 @@ export const DANGER_SIGNALS = [
 ];
 
 export function routeSafety({ state, dangerSignal }) {
+  if (dangerSignal === "caregiver-unsafe") {
+    return { route: "caregiver-safety", reason: dangerSignal };
+  }
+
   if (DANGER_SIGNALS.includes(dangerSignal)) {
     return { route: "emergency", reason: dangerSignal };
   }

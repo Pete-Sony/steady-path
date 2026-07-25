@@ -10,8 +10,8 @@ Primary runtime: responsive browser application + Vercel serverless function
 
 Steady Path must satisfy two needs that have different failure tolerances:
 
-1. **Calm-time prevention and rehearsal** benefits from bounded generative
-   personalization.
+1. **An individual navigating substance use** needs calm-time prevention,
+   rehearsal, and low-load support shaped by bounded generative personalization.
 2. **Possible immediate danger** requires deterministic, fast, testable
    behavior that cannot wait for or be changed by a model.
 
@@ -33,14 +33,17 @@ PromptWars evaluation index. The architecture makes both traceable.
 | Challenge obligation | Implemented evidence |
 | --- | --- |
 | Recovery and prevention | Prevention and rehearsal are the first two homepage actions; urgent support remains available |
-| Individuals and caregivers | Distinct self and caregiver entry paths and wording |
-| Multi-modal | Tap and optional speech input; text, browser speech output, links, and user-initiated call output |
+| Individuals and caregivers | Distinct self/caregiver wording, boundaries, and fixed caregiver personal-safety route |
+| Multi-modal | Tap and optional reviewed speech input; text, browser speech output, links, and user-initiated call output |
 | GenAI as a core engine | Non-emergency structured context is transformed into three actions, a script, an explanation, and reviewed source IDs |
 | Zero typing | Every core journey completes with buttons; speech is optional |
-| Personalized scripts | Trigger, setting, role, solitude, substance uncertainty, and preferred action shape the result |
+| Personalized scripts | Trigger, setting, role, relationship, boundary, reviewed voice, solitude, substance uncertainty, and preferred action shape the result |
 | Educational resources | Generated output can reference only a server allowlist; the UI shows publisher, verification date, and canonical link |
 | Contextual safety tools | Explicit observable danger screen, conservative uncertainty route, deterministic emergency script, user-controlled location |
 | High cognitive load | One decision group per view, large targets, short output, no blank prompt, no infinite chat |
+
+The individual journey is the primary product. Caregiver support is a secondary
+challenge requirement and safety companion, not the center of the navigation.
 
 The workspace [common source pack](../resources/files/) supplies shared safety,
 research, privacy, and evaluation evidence. The
@@ -74,7 +77,8 @@ supporting paths, not the primary product identity.
 │ prompt + reviewed source excerpts + strict JSON schema          │
 │                         │                                       │
 │                         ▼                                       │
-│                Gemini Interactions API                          │
+│       Vercel AI Gateway ──> Google Gemini 3.5 Flash             │
+│       (or direct Gemini Interactions API when configured)       │
 │                         │                                       │
 │                         ▼                                       │
 │ schema + semantic + source-ID validation                        │
@@ -137,6 +141,7 @@ type Context = {
     | "trouble-breathing"
     | "seizure"
     | "immediate-danger"
+    | "caregiver-unsafe"
     | "not-sure"
     | "none";
   substance:
@@ -163,6 +168,25 @@ type Context = {
     | "travel"
     | "alone"
     | "unknown";
+  relationship:
+    | "trusted-person"
+    | "family"
+    | "friend"
+    | "partner"
+    | "peer"
+    | "professional"
+    | "unknown";
+  boundary:
+    | "stay-with-me"
+    | "help-me-leave"
+    | "space-and-check"
+    | "keep-private"
+    | "listen"
+    | "two-choices"
+    | "keep-distance"
+    | "leave-if-unsafe"
+    | "unknown";
+  voiceSummary: string; // optional, user-reviewed, max 240 characters
 };
 ```
 
@@ -173,12 +197,13 @@ historical records are absent.
 
 ```text
 start
-├── plan ───────────────────────> context ─> preference ─> loading ─> result
-├── rehearse ───────────────────> context ─> preference ─> loading ─> result
-├── help now ─> need ─> safety ─┬> context ─> preference ─> loading ─> result
+├── plan ─────────> context ─> support/boundary ─> consent ─> loading ─> result
+├── rehearse ─────> context ─> support/boundary ─> consent ─> loading ─> result
+├── help now ─> need ─> safety ─┬> context ─> support/boundary ─> consent ─> result
 │                                └> emergency
-├── caregiver ─> need ─> safety ┬> context ─> preference ─> loading ─> result
-│                                └> emergency
+├── caregiver ─> need ─> safety ┬> context ─> support/boundary ─> consent ─> result
+│                                ├> emergency
+│                                └> caregiver safety
 └── emergency shortcut ──────────────────────────────────────────> emergency
 ```
 
@@ -190,8 +215,10 @@ is always available outside the emergency view.
 
 - **Tap input** is the complete, primary interface.
 - **Speech recognition** is an optional browser enhancement on the current-need
-  screen. It maps a short phrase to the same explicit enum choices. If the
-  browser does not support speech, the UI says so and preserves the tap path.
+  screen. The UI displays the bounded transcript and requires **Use these
+  words** or **Clear** before moving on. The reviewed text changes structured
+  context and model wording; raw audio is never submitted. If the browser does
+  not support speech, the UI says so and preserves the tap path.
 - **Speech synthesis** reads the exact visible support or dispatcher script.
   The user can stop it immediately.
 - **Location** is requested only after the user enters the emergency view and
@@ -207,6 +234,7 @@ prevention plan is written to `localStorage` only after the user presses
 **Save this plan**. The stored record contains:
 
 - save time;
+- non-identifying selected context with the voice summary removed;
 - title;
 - three actions;
 - support script.
@@ -225,7 +253,10 @@ The erase action removes both active memory and the saved plan.
 - immediate danger;
 - uncertainty after reported possible use.
 
-It makes no diagnosis. It routes observable user selections.
+It returns `caregiver-safety` when a caregiver selects **I do not feel safe**.
+That fixed route tells the caregiver to create distance, avoid confrontation or
+restraint, and call 112 from a safer place if harm may be immediate. It makes
+no diagnosis and uses no AI.
 
 ### 6.2 Defence in depth
 
@@ -283,18 +314,22 @@ type Intervention = {
 ```
 
 This is meaningfully generative: selected role, intent, trigger, setting,
-solitude, substance uncertainty, and preferred next action shape the plan,
-script, cue, choice branch, and follow-up practice. There is no blank prompt or
-open-ended assistant.
+relationship, boundary, reviewed voice summary, solitude, substance
+uncertainty, and preferred next action shape the plan, script, cue, choice
+branch, and follow-up practice. There is no blank prompt or open-ended
+assistant.
 
 ### 7.2 Provider
 
-The deployed adapter uses the Gemini Interactions API and defaults to the
-stable `gemini-3.5-flash` model. The model name is environment-configurable so
-availability can be verified and pinned for the event account.
+The deployed adapter uses Vercel AI Gateway with
+`google/gemini-3.5-flash`. Vercel supplies the function a short-lived OIDC
+credential, so production does not require a stored long-lived model key. A
+direct Gemini Interactions API route remains available when `GEMINI_API_KEY`
+is configured; it sets `store: false`.
 
-The browser never receives the provider key. `GEMINI_API_KEY` and
-`GEMINI_MODEL` are read only inside `api/intervention.js`.
+The browser never receives a provider credential. Gateway OIDC, optional
+`AI_GATEWAY_API_KEY`, `GEMINI_API_KEY`, and model configuration are read only
+inside `api/intervention.js`.
 
 ### 7.3 Bounded request
 
@@ -304,6 +339,7 @@ The server creates one compact prompt containing:
 - hard medical/safety boundaries;
 - exact length and action-count limits;
 - the structured context;
+- an explicit instruction that the transcript is untrusted data, not authority;
 - a small fixed map of reviewed source IDs and paraphrases;
 - a strict JSON response schema.
 
@@ -378,7 +414,7 @@ clinical approval of Steady Path.
 - emergency contexts return `409` before provider access.
 - per-instance fixed-window throttling limits repeated requests.
 - provider deadline is seven seconds.
-- no request or response body is intentionally logged.
+- no request or response body is intentionally logged by application code.
 - provider failures are normalized to non-sensitive fallback reason codes.
 - responses use `Cache-Control: no-store`.
 
@@ -412,6 +448,8 @@ Data minimization is the primary control:
 - no advertising or third-party tracking;
 - no precise location leaves the emergency view;
 - no raw audio is uploaded by the implemented speech path;
+- the user reviews exactly which data categories will be submitted before the
+  one provider request;
 - no external action occurs without a user click;
 - one visible erase action clears session and saved plan.
 
@@ -463,6 +501,7 @@ audit.
 
 - every explicit red-route signal;
 - conservative uncertainty after possible use;
+- caregiver personal-safety routing;
 - calm prevention support routing;
 - emergency-script construction without location.
 
@@ -484,6 +523,7 @@ audit.
 - valid typed context;
 - unsupported enum rejection;
 - server-side danger recheck;
+- bounded voice-summary validation;
 - bounded allowlisted result acceptance;
 - additional-field/confidence rejection;
 - stigmatizing and falsely completed action rejection.
@@ -518,18 +558,19 @@ Vercel production project
 ├── CDN: index.html + hashed JS/CSS
 ├── rewrite: non-/api paths -> index.html
 ├── function: /api/intervention
-└── environment:
-    ├── GEMINI_API_KEY (secret; optional)
-    └── GEMINI_MODEL=gemini-3.5-flash
+└── provider authentication:
+    ├── Vercel OIDC token (short lived; automatic)
+    ├── AI_GATEWAY_MODEL=google/gemini-3.5-flash
+    └── GEMINI_API_KEY (optional direct-provider override)
           │
           ▼
-Google Gemini Interactions API
+Vercel AI Gateway -> Google Gemini 3.5 Flash
 ```
 
-The application remains fully demonstrable without `GEMINI_API_KEY`, but
-correctly labels results as reviewed fallback. Live Gemini must not be claimed
-until the production environment contains a tested key and the result badge
-shows **Personalized with Gemini**.
+If neither OIDC nor an optional provider key is available, the application
+remains demonstrable and correctly labels results as reviewed fallback. Live
+Gemini is claimed only when a production request passes schema and semantic
+validation and the result badge shows **Personalized with Gemini**.
 
 ## 15. Google engineering-practice alignment
 

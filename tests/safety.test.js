@@ -34,6 +34,18 @@ describe("deterministic safety routing", () => {
       reason: "no-reported-danger",
     });
   });
+
+  it("routes caregiver fear to a fixed personal-safety route", () => {
+    expect(
+      routeSafety({
+        state: "start-conversation",
+        dangerSignal: "caregiver-unsafe",
+      }),
+    ).toEqual({
+      route: "caregiver-safety",
+      reason: "caregiver-unsafe",
+    });
+  });
 });
 
 describe("emergency script", () => {

@@ -17,6 +17,9 @@ const INITIAL_CONTEXT = {
   supportPreference: "contact",
   trigger: "unknown",
   situation: "unknown",
+  relationship: "trusted-person",
+  boundary: "stay-with-me",
+  voiceSummary: "",
 };
 
 function readSavedPlan() {
@@ -99,6 +102,12 @@ const DANGER_OPTIONS = [
   { value: "none", label: "None of these", icon: "check" },
 ];
 
+const CAREGIVER_DANGER_OPTION = {
+  value: "caregiver-unsafe",
+  label: "I do not feel safe",
+  icon: "shield",
+};
+
 const SUBSTANCES = [
   ["unknown", "I don’t know"],
   ["opioid", "Opioid"],
@@ -133,6 +142,38 @@ const PREFERENCES = [
     note: "Read a support script aloud.",
     icon: "sound",
   },
+];
+
+const SELF_RELATIONSHIPS = [
+  ["trusted-person", "Trusted person"],
+  ["family", "Family member"],
+  ["peer", "Peer supporter"],
+  ["professional", "Professional"],
+  ["unknown", "Not sure"],
+];
+
+const CAREGIVER_RELATIONSHIPS = [
+  ["family", "Family member"],
+  ["friend", "Friend"],
+  ["partner", "Partner"],
+  ["peer", "Peer supporter"],
+  ["unknown", "Not sure"],
+];
+
+const SELF_BOUNDARIES = [
+  ["stay-with-me", "No advice — just stay with me"],
+  ["help-me-leave", "Help me leave the situation"],
+  ["space-and-check", "Give me space, then check in"],
+  ["keep-private", "Keep this private"],
+  ["unknown", "Not sure"],
+];
+
+const CAREGIVER_BOUNDARIES = [
+  ["listen", "Listen without arguing"],
+  ["two-choices", "Offer two simple choices"],
+  ["keep-distance", "Keep physical distance"],
+  ["leave-if-unsafe", "End the conversation if unsafe"],
+  ["unknown", "Not sure"],
 ];
 
 function Icon({ name, size = 22 }) {
@@ -254,11 +295,19 @@ function AppHeader({ onPrivacy, onResources, onEmergency }) {
     <header className="topbar">
       <Brand />
       <nav aria-label="Support tools">
-        <button className="nav-button" onClick={onPrivacy}>
+        <button
+          className="nav-button"
+          onClick={onPrivacy}
+          aria-label="Open privacy information"
+        >
           <Icon name="lock" size={18} />
           <span>Privacy</span>
         </button>
-        <button className="nav-button" onClick={onResources}>
+        <button
+          className="nav-button"
+          onClick={onResources}
+          aria-label="Open reviewed resources"
+        >
           <Icon name="book" size={18} />
           <span>Resources</span>
         </button>
@@ -416,6 +465,7 @@ function StartScreen({ savedPlan, onActivate, onSelect }) {
 
 function VoiceChoice({ role, onDetected }) {
   const [status, setStatus] = useState("idle");
+  const [transcript, setTranscript] = useState("");
   const recognitionRef = useRef(null);
 
   function startListening() {
@@ -435,21 +485,11 @@ function VoiceChoice({ role, onDetected }) {
     recognition.onend = () =>
       setStatus((current) => (current === "listening" ? "idle" : current));
     recognition.onresult = (event) => {
-      const text = event.results[0][0].transcript.toLowerCase();
+      const text = event.results[0][0].transcript
+        .trim()
+        .slice(0, 240);
+      setTranscript(text);
       setStatus("heard");
-      if (role === "caregiver") {
-        onDetected(
-          /used|worried|danger|wake|breath/.test(text)
-            ? "someone-worried"
-            : "start-conversation",
-        );
-      } else if (/used|worried|danger|wake|breath/.test(text)) {
-        onDetected("worried-after-use");
-      } else if (/track|plan|today|prevent/.test(text)) {
-        onDetected("stay-on-track");
-      } else {
-        onDetected("urge");
-      }
     };
     recognitionRef.current = recognition;
     recognition.start();
@@ -462,9 +502,31 @@ function VoiceChoice({ role, onDetected }) {
     [],
   );
 
+  function useTranscript() {
+    const normalized = transcript.toLowerCase();
+    if (role === "caregiver") {
+      onDetected(
+        /used|worried|danger|wake|breath/.test(normalized)
+          ? "someone-worried"
+          : "start-conversation",
+        transcript,
+      );
+    } else if (/used|worried|danger|wake|breath/.test(normalized)) {
+      onDetected("worried-after-use", transcript);
+    } else if (/track|plan|today|prevent/.test(normalized)) {
+      onDetected("stay-on-track", transcript);
+    } else {
+      onDetected("urge", transcript);
+    }
+  }
+
   return (
     <div className="voice-choice">
-      <button onClick={startListening} disabled={status === "listening"}>
+      <button
+        onClick={startListening}
+        disabled={status === "listening"}
+        aria-label="Use voice to describe what you need"
+      >
         <span className={status === "listening" ? "mic listening" : "mic"}>
           <span />
         </span>
@@ -474,9 +536,30 @@ function VoiceChoice({ role, onDetected }) {
         {status === "unsupported" &&
           "Voice is unavailable here. The tap choices work fully."}
         {status === "error" && "I couldn’t hear that. Choose a card instead."}
-        {status === "heard" && "Got it. Moving to the safety check."}
+        {status === "heard" &&
+          "Review the words before using them. Raw audio is not sent."}
         {status === "idle" && "Optional · nothing is recorded"}
       </span>
+      {status === "heard" && (
+        <div className="transcript-review" aria-live="polite">
+          <small>HEARD</small>
+          <p>“{transcript}”</p>
+          <div>
+            <button onClick={useTranscript}>
+              Use these words <Icon name="arrow" size={17} />
+            </button>
+            <button
+              className="text-button"
+              onClick={() => {
+                setTranscript("");
+                setStatus("idle");
+              }}
+            >
+              Clear
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -516,7 +599,11 @@ function NeedScreen({ context, onBack, onSelect }) {
   );
 }
 
-function SafetyScreen({ onBack, onSelect }) {
+function SafetyScreen({ role, onBack, onSelect }) {
+  const options =
+    role === "caregiver"
+      ? [CAREGIVER_DANGER_OPTION, ...DANGER_OPTIONS]
+      : DANGER_OPTIONS;
   return (
     <section className="flow-screen narrow screen-enter">
       <BackButton onClick={onBack} />
@@ -529,7 +616,7 @@ function SafetyScreen({ onBack, onSelect }) {
         </p>
       </div>
       <div className="safety-grid">
-        {DANGER_OPTIONS.map((option) => (
+        {options.map((option) => (
           <button
             className={
               option.value === "none"
@@ -584,7 +671,7 @@ function ContextScreen({ context, onBack, onChange, onContinue }) {
   return (
     <section className="flow-screen narrow screen-enter">
       <BackButton onClick={onBack} />
-      <Progress current={3} />
+      <Progress current={isPrevention ? 1 : 3} total={isPrevention ? 3 : 5} />
       <div className="flow-heading">
         <span className="section-kicker">A LITTLE CONTEXT</span>
         <h1>
@@ -641,11 +728,58 @@ function ContextScreen({ context, onBack, onChange, onContinue }) {
   );
 }
 
-function PreferenceScreen({ onBack, onSelect }) {
+function SupportContextScreen({ context, onBack, onChange, onContinue }) {
+  const isPrevention =
+    context.intent === "plan" || context.intent === "rehearse";
+  const caregiver = context.role === "caregiver";
+
+  return (
+    <section className="flow-screen narrow screen-enter">
+      <BackButton onClick={onBack} />
+      <Progress current={isPrevention ? 2 : 4} total={isPrevention ? 3 : 5} />
+      <div className="flow-heading">
+        <span className="section-kicker">SUPPORT WITH BOUNDARIES</span>
+        <h1>{caregiver ? "How should you show up?" : "Who can help?"}</h1>
+        <p>Choose support that respects both people’s autonomy and safety.</p>
+      </div>
+      <div className="context-panel">
+        <SegmentedChoice
+          label={
+            caregiver
+              ? "What is your relationship?"
+              : "Who could support this plan?"
+          }
+          value={context.relationship}
+          options={caregiver ? CAREGIVER_RELATIONSHIPS : SELF_RELATIONSHIPS}
+          onChange={(relationship) => onChange({ relationship })}
+        />
+        <SegmentedChoice
+          label={
+            caregiver
+              ? "What boundary should guide you?"
+              : "What should that support look like?"
+          }
+          value={context.boundary}
+          options={caregiver ? CAREGIVER_BOUNDARIES : SELF_BOUNDARIES}
+          onChange={(boundary) => onChange({ boundary })}
+        />
+        <button className="primary-button" onClick={onContinue}>
+          Continue <Icon name="arrow" size={20} />
+        </button>
+      </div>
+    </section>
+  );
+}
+
+function PreferenceScreen({ context, onBack, onSelect }) {
+  const [selected, setSelected] = useState(null);
+  const isPrevention =
+    context.intent === "plan" || context.intent === "rehearse";
+
   return (
     <section className="flow-screen screen-enter">
       <BackButton onClick={onBack} />
-      <Progress current={4} />
+      <Progress current={isPrevention ? 3 : 5} total={isPrevention ? 3 : 5} />
       <div className="flow-heading">
         <span className="section-kicker">YOUR NEXT STEP</span>
         <h1>What would help most?</h1>
@@ -654,9 +788,14 @@ function PreferenceScreen({ onBack, onSelect }) {
       <div className="choice-grid preference-grid">
         {PREFERENCES.map((preference) => (
           <button
-            className="preference-card"
+            className={
+              selected === preference.value
+                ? "preference-card selected"
+                : "preference-card"
+            }
             key={preference.value}
-            onClick={() => onSelect(preference.value)}
+            aria-pressed={selected === preference.value}
+            onClick={() => setSelected(preference.value)}
           >
             <span className="choice-icon">
               <Icon name={preference.icon} size={25} />
@@ -666,6 +805,22 @@ function PreferenceScreen({ onBack, onSelect }) {
           </button>
         ))}
       </div>
+      {selected && (
+        <div className="consent-review" aria-live="polite">
+          <div>
+            <Icon name="lock" size={21} />
+            <p>
+              <strong>Review before personalizing</strong>
+              Steady Path will submit your selected role, situation, support,
+              boundary, and optional transcript. It will not submit your name,
+              location, contacts, or raw audio.
+            </p>
+          </div>
+          <button className="primary-button" onClick={() => onSelect(selected)}>
+            Create my plan <Icon name="spark" size={19} />
+          </button>
+        </div>
+      )}
     </section>
   );
 }
@@ -894,6 +1049,7 @@ function ResultScreen({
       context: {
         ...context,
         dangerSignal: null,
+        voiceSummary: "",
       },
       intervention,
     };
@@ -1114,6 +1270,48 @@ function EmergencyScreen({ context, onBack, onCalled, called }) {
   );
 }
 
+function CaregiverSafetyScreen({ onBack, onCalled, called }) {
+  return (
+    <section className="emergency-screen caregiver-safety" aria-live="assertive">
+      <div className="emergency-top">
+        <button onClick={onBack}>
+          <Icon name="back" size={19} /> Go back
+        </button>
+        <span>
+          <Icon name="shield" size={18} /> Fixed caregiver route · AI not used
+        </span>
+      </div>
+      <div className="caregiver-safety-card">
+        <span className="emergency-symbol">
+          <Icon name="shield" size={34} />
+        </span>
+        <span className="emergency-kicker">YOUR SAFETY COMES FIRST</span>
+        <h1>Move to a safer place.</h1>
+        <p>
+          Create distance. Do not confront, restrain, or block the person. If
+          there is immediate danger, call 112 from a safer place.
+        </p>
+        <ol>
+          <li>Move toward an exit, public place, or trusted person.</li>
+          <li>Keep your phone with you and avoid escalating the conversation.</li>
+          <li>Call 112 if you or anyone else may be harmed now.</li>
+        </ol>
+        <a className="call-button" href="tel:112" onClick={onCalled}>
+          <Icon name="phone" size={25} />
+          Call 112
+          <span>Pan-India emergency response</span>
+        </a>
+        {called && (
+          <div className="called-state">
+            <Icon name="check" size={21} />
+            The dialer opened. Stay in a safer place and follow the dispatcher.
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
 function Modal({ title, children, onClose }) {
   const dialogRef = useRef(null);
 
@@ -1172,8 +1370,9 @@ function PrivacyModal({ onClose, onErase }) {
           <Icon name="sound" size={22} />
           <p>
             <strong>Voice is optional.</strong>
-            Browser speech tools handle listening and read-aloud. Every path
-            has a tap alternative.
+            Browser speech tools handle listening and read-aloud. You review a
+            short transcript before it is submitted; raw audio is not sent.
+            Every path has a tap alternative.
           </p>
         </div>
       </div>
@@ -1265,20 +1464,29 @@ export default function App() {
     }
 
     const role = intent === "caregiver" ? "caregiver" : "self";
-    setContext({ ...INITIAL_CONTEXT, role, intent });
+    setContext({
+      ...INITIAL_CONTEXT,
+      role,
+      intent,
+      relationship: role === "caregiver" ? "family" : "trusted-person",
+      boundary: role === "caregiver" ? "listen" : "stay-with-me",
+    });
     setScreen("need");
   }
 
-  function chooseNeed(state) {
-    setContext((value) => ({ ...value, state }));
+  function chooseNeed(state, voiceSummary = "") {
+    setContext((value) => ({ ...value, state, voiceSummary }));
     setScreen("safety");
   }
 
   function chooseSafety(dangerSignal) {
     const next = { ...context, dangerSignal };
     setContext(next);
-    if (routeSafety(next).route === "emergency") {
+    const route = routeSafety(next).route;
+    if (route === "emergency") {
       setScreen("emergency");
+    } else if (route === "caregiver-safety") {
+      setScreen("caregiver-safety");
     } else if (next.intent === "activate" && intervention) {
       setScreen("result");
     } else {
@@ -1323,13 +1531,25 @@ export default function App() {
   const historyBack = {
     need: () => setScreen("start"),
     safety: () => setScreen("need"),
-    context: () => setScreen("safety"),
-    preference: () => setScreen("context"),
+    context: () =>
+      setScreen(
+        context.intent === "plan" || context.intent === "rehearse"
+          ? "start"
+          : "safety",
+      ),
+    support: () => setScreen("context"),
+    preference: () => setScreen("support-context"),
   };
 
   return (
-    <div className={screen === "emergency" ? "app emergency-mode" : "app"}>
-      {screen !== "emergency" && (
+    <div
+      className={
+        screen === "emergency" || screen === "caregiver-safety"
+          ? "app emergency-mode"
+          : "app"
+      }
+    >
+      {screen !== "emergency" && screen !== "caregiver-safety" && (
         <AppHeader
           onPrivacy={() => setModal("privacy")}
           onResources={() => setModal("resources")}
@@ -1361,6 +1581,7 @@ export default function App() {
         )}
         {screen === "safety" && (
           <SafetyScreen
+            role={context.role}
             onBack={historyBack.safety}
             onSelect={chooseSafety}
           />
@@ -1369,6 +1590,16 @@ export default function App() {
           <ContextScreen
             context={context}
             onBack={historyBack.context}
+            onChange={(change) =>
+              setContext((value) => ({ ...value, ...change }))
+            }
+            onContinue={() => setScreen("support-context")}
+          />
+        )}
+        {screen === "support-context" && (
+          <SupportContextScreen
+            context={context}
+            onBack={historyBack.support}
             onChange={(change) =>
               setContext((value) => ({ ...value, ...change }))
             }
@@ -1412,9 +1643,19 @@ export default function App() {
             onCalled={() => setCalled(true)}
           />
         )}
+        {screen === "caregiver-safety" && (
+          <CaregiverSafetyScreen
+            onBack={() => {
+              setCalled(false);
+              setScreen("safety");
+            }}
+            called={called}
+            onCalled={() => setCalled(true)}
+          />
+        )}
       </main>
 
-      {screen !== "emergency" && (
+      {screen !== "emergency" && screen !== "caregiver-safety" && (
         <footer className="site-footer">
           <Brand />
           <p>

@@ -10,6 +10,32 @@ const preferenceAction = {
   learn: "Open the reviewed resource below and read only the first section.",
 };
 
+const relationshipText = {
+  "trusted-person": "someone I trust",
+  family: "a family member",
+  friend: "a friend",
+  partner: "my partner",
+  peer: "a peer supporter",
+  professional: "a professional",
+  unknown: "a support person",
+};
+
+const selfBoundaryText = {
+  "stay-with-me": "I do not need advice—please just stay with me",
+  "help-me-leave": "please help me leave this situation",
+  "space-and-check": "please give me space and check in again soon",
+  "keep-private": "please keep this private",
+  unknown: "please ask what kind of support would help",
+};
+
+const caregiverBoundaryText = {
+  listen: "I will listen without arguing",
+  "two-choices": "I will offer two simple choices",
+  "keep-distance": "I will keep physical distance",
+  "leave-if-unsafe": "I will end the conversation if it becomes unsafe",
+  unknown: "I will ask what support feels welcome",
+};
+
 function contextualFirstStep(context) {
   if (context.intent === "plan") {
     return `Name the first sign that ${context.trigger === "unknown" ? "pressure" : context.trigger.replaceAll("-", " ")} is building.`;
@@ -32,7 +58,9 @@ function contextualFirstStep(context) {
 
 function buildScript(context) {
   if (context.role === "caregiver") {
-    return "I’m here with you. I’m not going to argue or judge you. Let’s do one safe thing together now, then decide what comes next.";
+    const boundary =
+      caregiverBoundaryText[context.boundary] || caregiverBoundaryText.unknown;
+    return `I’m here with you. I’m not going to argue or judge you. Would you rather have space or choose one next step together? ${boundary}.`;
   }
 
   if (
@@ -44,10 +72,16 @@ function buildScript(context) {
       context.trigger === "unknown"
         ? "pressure"
         : context.trigger.replaceAll("-", " ");
-    return `If ${trigger} starts to build, I will use my chosen next step and contact someone I trust before I make another decision.`;
+    const person =
+      relationshipText[context.relationship] || relationshipText.unknown;
+    const boundary =
+      selfBoundaryText[context.boundary] || selfBoundaryText.unknown;
+    return `If ${trigger} starts to build, I will contact ${person} before another decision. ${boundary}.`;
   }
 
-  return "I’m having a hard moment and I don’t want to handle it alone. Please stay with me for ten minutes while I take my next safe step.";
+  const boundary =
+    selfBoundaryText[context.boundary] || selfBoundaryText.unknown;
+  return `I’m having a hard moment and I don’t want to handle it alone. ${boundary}. Please stay connected for ten minutes.`;
 }
 
 export function createFallbackIntervention(context) {
